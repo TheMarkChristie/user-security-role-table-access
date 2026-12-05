@@ -7,9 +7,9 @@
  * It uses window.dataverseAPI when running inside ToolBox, and same-origin / bearer-token
  * fetch as a Dataverse web resource or inside the XrmToolBox WebView2 plugin.
  *
- * There is no theme injection here: the HTML sets body[data-host="pptb"] at runtime and the
- * stylesheet's dark palette is bound to that selector, so ToolBox opens DARK by default
- * without a build-time transform.
+ * There is no theme injection here: the HTML sets body[data-theme] at runtime from the user's
+ * Light / Dark / System choice; System falls back to dark when body[data-host="pptb"], so
+ * no build-time transform is needed.
  *
  * Run:  node build.js   (or npm run build)
  */
