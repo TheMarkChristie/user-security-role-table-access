@@ -38,20 +38,22 @@
    (webLightTheme / webDarkTheme), and the names match the Fluent token names,
    so this renders like a modern model-driven app without shipping React.
 
-     data-host="web"   D365 web resource / standalone   -> Fluent LIGHT
-     data-host="xtb"   XrmToolBox (WebView2 plugin)     -> Fluent LIGHT
-     data-host="pptb"  Power Platform ToolBox           -> Fluent DARK
+     body[data-theme="light"]  Fluent LIGHT
+     body[data-theme="dark"]   Fluent DARK
 
-   Light is the base; the dark host re-declares the colour tokens only, so the
-   layout below never changes per host. Every foreground/background pair used
+   The user picks Light, Dark or System in the header (remembered in
+   localStorage). System follows prefers-color-scheme, falling back to the
+   host's own look (Power Platform ToolBox dark, the others light).
+
+   Light is the base; dark re-declares the colour tokens only, so the
+   layout below never changes per theme. Every foreground/background pair used
    for text clears WCAG 2.1 AA in both themes, and permission depth is never
    encoded by colour alone — each cell carries a letter and a label.
    ============================================================================ */
 
-/* ---------- Fluent 2 light: the base (D365 web resource + XrmToolBox) ---------- */
+/* ---------- Fluent 2 light: the base ---------- */
 :root,
-body[data-host="web"],
-body[data-host="xtb"]{
+body[data-theme="light"]{
   color-scheme:light;
 
   --colorNeutralBackground1:          #ffffff;
@@ -97,8 +99,8 @@ body[data-host="xtb"]{
   --shadow16: 0 0 2px rgba(0,0,0,.12), 0 8px 16px rgba(0,0,0,.14);
 }
 
-/* ---------- Fluent 2 dark: Power Platform ToolBox. Colours only. ---------- */
-body[data-host="pptb"]{
+/* ---------- Fluent 2 dark. Colours only. ---------- */
+body[data-theme="dark"]{
   color-scheme:dark;
 
   --colorNeutralBackground1:          #292929;
@@ -187,15 +189,14 @@ body[data-host="pptb"]{
    title attribute, so it is never signalled by colour alone.
    -------------------------------------------------------------------------- */
 :root,
-body[data-host="web"],
-body[data-host="xtb"]{
+body[data-theme="light"]{
   --depth1Background:#ebf3fc; --depth1Foreground:#0f548c;  /* brand 160 / 60   */
   --depth2Background:#cfe4fa; --depth2Foreground:#0c3b5e;  /* brand 150 / 40   */
   --depth3Background:#96c6fa; --depth3Foreground:#082338;  /* brand 130 / 20   */
   --depth4Background:#0f6cbd; --depth4Foreground:#ffffff;  /* brand  80 / white*/
   --colorRowSelected:#ebf3fc;                              /* brand 160        */
 }
-body[data-host="pptb"]{
+body[data-theme="dark"]{
   --depth1Background:#0a2e4a; --depth1Foreground:#b4d6fa;  /* brand  30 / 140  */
   --depth2Background:#0e4775; --depth2Foreground:#cfe4fa;  /* brand  50 / 150  */
   --depth3Background:#115ea3; --depth3Foreground:#ffffff;  /* brand  70 / white*/
@@ -262,7 +263,8 @@ header.app button.subtle{flex:none}
 .spaced{display:flex;gap:var(--spacingS);align-items:center;flex-wrap:wrap;margin:var(--spacingS) 0}
 .field{display:flex;flex-direction:column;gap:var(--spacingXS);min-width:170px}
 .field.wide{flex:1 1 260px}
-.field>label{font-weight:var(--fontWeightSemibold);font-size:var(--fontSizeBase300)}
+.field>label,.field>.field-label{font-weight:var(--fontWeightSemibold);font-size:var(--fontSizeBase300)}
+.field>.seg{align-self:flex-start}
 .hint{color:var(--colorNeutralForeground2);font-size:var(--fontSizeBase200)}
 input[type=text],input[type=search],select,textarea{font-family:inherit;font-size:var(--fontSizeBase300);
   line-height:var(--lineHeightBase300);padding:5px var(--spacingS);min-height:32px;
@@ -444,6 +446,67 @@ button.cell{cursor:pointer;font-family:inherit;min-height:20px;padding:1px var(-
 .modal .acts{display:flex;gap:var(--spacingS);justify-content:flex-end;
   padding:var(--spacingM) var(--spacingL);border-top:1px solid var(--colorNeutralStroke2)}
 
+/* segmented control - one choice from two or three; the radios stay in the tab order */
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--colorNeutralBackground1);
+  border:1px solid var(--colorNeutralStrokeAccessible);border-radius:var(--borderRadiusMedium)}
+.seg label{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:var(--spacingXS);
+  min-height:26px;padding:2px var(--spacingM);border-radius:var(--borderRadiusSmall);cursor:pointer;
+  color:var(--colorNeutralForeground2);font-weight:var(--fontWeightSemibold);
+  transition:background var(--durationFaster) var(--curveEasyEase),color var(--durationFaster) var(--curveEasyEase)}
+.seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label:hover{background:var(--colorSubtleBackgroundHover);color:var(--colorNeutralForeground1)}
+.seg label.on,.seg label.on:hover{background:var(--colorBrandBackground);color:var(--colorNeutralForegroundOnBrand)}
+.seg label:has(input:focus-visible){outline:2px solid var(--colorStrokeFocus2);outline-offset:1px}
+.seg svg{width:16px;height:16px;flex:none}
+.seg.icons label{min-height:22px;padding:2px 6px}
+.theme-switch{flex:none}
+
+/* Choose users to load */
+.modal.modal-choose{max-width:640px}
+.modal-choose .body{display:flex;flex-direction:column;gap:var(--spacingL)}
+.modal-choose .body>.desc{margin:0}
+.choice-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(172px,1fr));gap:var(--spacingS)}
+.choice-tile{display:flex;flex-direction:column;gap:6px;padding:var(--spacingM);cursor:pointer;
+  background:var(--colorNeutralBackground1);border:1px solid var(--colorNeutralStroke1);
+  border-radius:var(--borderRadiusLarge);
+  transition:background var(--durationFaster) var(--curveEasyEase),border-color var(--durationFaster) var(--curveEasyEase),
+    box-shadow var(--durationFaster) var(--curveEasyEase)}
+.choice-tile:hover{background:var(--colorNeutralBackground1Hover);border-color:var(--colorNeutralStrokeAccessible)}
+.choice-tile.on,.choice-tile.on:hover{background:var(--colorRowSelected);border-color:var(--colorBrandStroke1);
+  box-shadow:inset 0 0 0 1px var(--colorBrandStroke1)}
+.choice-tile:has(input:focus-visible){outline:2px solid var(--colorStrokeFocus2);outline-offset:2px}
+.ct-head{display:flex;align-items:center;gap:var(--spacingS)}
+.ct-head svg{width:20px;height:20px;flex:none;color:var(--colorBrandForeground1)}
+.ct-head strong{flex:1;font-weight:var(--fontWeightSemibold)}
+.ct-desc{font-size:var(--fontSizeBase200);line-height:16px;color:var(--colorNeutralForeground2)}
+.choice-pane{display:flex;flex-direction:column;gap:var(--spacingS)}
+.choice-pane>.field{min-width:0}
+.choice-pane .bar{margin:0}
+.input-group{display:flex;gap:var(--spacingS);align-items:stretch}
+.input-group>input,.input-group>select{flex:1 1 auto;min-width:0;width:auto}
+.input-group>button{flex:none}
+.load-status{display:flex;align-items:center;gap:var(--spacingS);margin:0;min-height:16px;
+  font-size:var(--fontSizeBase200);line-height:16px;color:var(--colorNeutralForeground2)}
+.load-status:empty{display:none}
+.load-status.busy::before{content:"";width:12px;height:12px;flex:none;border-radius:50%;
+  border:2px solid var(--colorNeutralStroke2);border-top-color:var(--colorBrandStroke1);animation:spin .8s linear infinite}
+.load-results{max-height:288px;overflow:auto;background:var(--colorNeutralBackground1);
+  border:1px solid var(--colorNeutralStroke2);border-radius:var(--borderRadiusLarge)}
+.load-results:empty{display:none}
+.load-result{display:flex;gap:var(--spacingM);align-items:center;padding:var(--spacingS) var(--spacingM);
+  border-bottom:1px solid var(--colorNeutralStroke2);cursor:pointer;
+  transition:background var(--durationFaster) var(--curveEasyEase)}
+.load-result:last-child{border-bottom:none}
+.load-result:hover{background:var(--colorSubtleBackgroundHover)}
+.load-result.sel,.load-result.sel:hover{background:var(--colorRowSelected)}
+.load-result:has(input:focus-visible){outline:2px solid var(--colorStrokeFocus2);outline-offset:-2px}
+.avatar{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;
+  border-radius:var(--borderRadiusCircular);background:var(--depth2Background);color:var(--depth2Foreground);
+  font-size:var(--fontSizeBase200);font-weight:var(--fontWeightSemibold);letter-spacing:.02em}
+.lr-text{display:flex;flex-direction:column;flex:1;min-width:0}
+.lr-text strong,.lr-sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lr-sub{font-size:var(--fontSizeBase200);line-height:16px;color:var(--colorNeutralForeground2)}
+
 /* log */
 .log{white-space:pre-wrap;max-height:220px;overflow:auto;background:var(--colorNeutralBackground3);
   color:var(--colorNeutralForeground1);border:1px solid var(--colorNeutralStroke2);
@@ -472,7 +535,7 @@ button.cell{cursor:pointer;font-family:inherit;min-height:20px;padding:1px var(-
       <rect x="16.4" y="19.1" width="4.4" height="2.5" rx="1.25" opacity=".45"/></g>
       <path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m11.6 23.9 2.5 2.6 5.4-5.7"/></svg>
     <h1>User Access Explorer</h1>
-    <span class="byline">by Mark Christie &middot; v<span id="ver"></span> &middot; <span class="needsadmin">needs System Administrator</span></span>
+    <span class="byline">by Mark Christie &middot; v<span id="ver"></span><span id="needsAdmin" class="hidden"> &middot; <span class="needsadmin">needs System Administrator</span></span></span>
     <span class="grow"></span>
     <!-- The host shows the connection in its own status bar, so this is hidden in XrmToolBox. -->
     <span class="connline" id="connBar">
@@ -480,7 +543,12 @@ button.cell{cursor:pointer;font-family:inherit;min-height:20px;padding:1px var(-
       <span id="connOrg" class="mono"></span>
       <span id="connUser"></span>
     </span>
-    <button id="btnReload" type="button" class="subtle">Reload</button>
+    <div class="seg icons theme-switch" role="radiogroup" aria-label="Theme">
+      <label title="Light"><input type="radio" name="uaeTheme" id="theme-light" value="light"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="3.5"/><path d="M10 2v1.5M10 16.5V18M2 10h1.5M16.5 10H18M4.3 4.3l1.1 1.1M14.6 14.6l1.1 1.1M4.3 15.7l1.1-1.1M14.6 5.4l1.1-1.1"/></svg><span class="sr-only">Light</span></label>
+      <label title="Dark"><input type="radio" name="uaeTheme" id="theme-dark" value="dark"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z"/></svg><span class="sr-only">Dark</span></label>
+      <label title="System"><input type="radio" name="uaeTheme" id="theme-system" value="system"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.5"/><path d="M7 17h6M10 13.5V17"/></svg><span class="sr-only">System</span></label>
+    </div>
+    <button id="btnReload" type="button" class="subtle" title="Choose which users to load">Choose users</button>
   </header>
 
   <!-- manual connection (standalone only) -->
@@ -500,7 +568,7 @@ button.cell{cursor:pointer;font-family:inherit;min-height:20px;padding:1px var(-
   <div id="boot" class="loader"><span class="spinner" aria-hidden="true"></span>
     <span><strong id="bootMain">Starting&hellip;</strong> <span class="muted" id="bootSub"></span></span></div>
 
-  <div class="bar warn" id="adminNote">
+  <div class="bar warn hidden" id="adminNote">
     <b>You need the System Administrator role to use this.</b>
     It reads the tables behind Dataverse security &mdash; users, roles, teams, privileges and column
     permissions &mdash; and in practice only an administrator can see all of them. Changing roles, profiles,
@@ -512,6 +580,7 @@ button.cell{cursor:pointer;font-family:inherit;min-height:20px;padding:1px var(-
 
   <p id="sortHint" class="sr-only">Column header. Press Enter or Space to sort by this column.</p>
   <main id="app" class="hidden">
+    <p id="loadScopeSummary" class="desc"></p>
     <div role="tablist" aria-label="User Access Explorer sections">
       <button role="tab" id="tabUsers" aria-controls="panUsers" aria-selected="true" type="button">Users <span class="cnt" id="tcUsers"></span></button>
       <button role="tab" id="tabPerms" aria-controls="panPerms" aria-selected="false" tabindex="-1" type="button">Table access</button>
@@ -820,11 +889,14 @@ var ERRORS = {
 var S = {
   conn:null, api:null,
   me:null, meId:null,      // WhoAmI + the signed-in user's id (self-target guard)
+  callerIsAdmin:null,      // true/false once checked; null = unknown, so the admin warnings stay visible
   users:[], usersById:{},
   bus:[], busById:{},
   roles:[], rolesById:{},
   teams:[], teamsById:{},
   profiles:[], profilesById:{}, profileListError:null,
+  orgLoaded:false,         // the user-independent data above has been read; Choose users reuses it
+  orgWarnings:[],          // partial-load warnings from that data, kept across Choose users
   teamRoles:{},            // teamid -> [roleid]
   rolePrivs:{},            // roleid -> {byPrivId:{privilegeId:depthName}, count, error}
   meta:null,               // {tables:[], privIndex:{privilegeId:{table,verb}}}
@@ -838,6 +910,7 @@ var S = {
   psort:{key:"name", dir:1},
   permUser:null, permRows:null,
   plan:null,
+  loading:false,           // the Choose users dialog or a user load is in progress
   metaLoading:null
 };
 
@@ -1043,10 +1116,10 @@ function makeApi(conn){
   }
   // Some columns exist only on newer platform versions and one bad column 400s the whole request.
   // Try the full $select, then progressively drop the optional ones.
-  async function getAllTolerant(pathFn, required, optional, pageSize){
+  async function getAllTolerant(pathFn, required, optional, pageSize, onPage){
     var opt = optional.slice();
     for(;;){
-      try{ return await getAll(pathFn(required.concat(opt)), null, pageSize); }
+      try{ return await getAll(pathFn(required.concat(opt)), onPage, pageSize); }
       catch(e){
         // Only an unrecognised-column error may trigger degradation. A transient failure must not
         // start amputating the $select. PPTB rejections carry no HTTP status, so match the text too.
@@ -1298,6 +1371,285 @@ async function mapLimit(items, limit, fn, onProgress){
 
 /* ================================ loading ================================ */
 
+function userSearchPath(term){
+  var literal = "'" + term.trim().replace(/'/g, "''") + "'";
+  var filter = ["fullname","internalemailaddress","domainname"].map(function(col){
+    return "contains("+col+","+literal+")";
+  }).join(" or ");
+  return "systemusers?$select=systemuserid,fullname,domainname,internalemailaddress,isdisabled" +
+    "&$filter="+encodeURIComponent("("+filter+")")+"&$orderby=fullname asc,systemuserid asc&$top=51";
+}
+
+function chooseUsers(){
+  bootReset();
+  var last = readLoadChoice();
+  return new Promise(function(resolve){
+    // mode and viewType are plain {value} holders driven by radio tiles and a segmented control.
+    var mode = {value:"search"}, viewType = {value:"system"};
+    var modeLabels = {}, modeRadios = {}, typeLabels = {}, typeRadios = {};
+    function tile(value, iconName, title, desc){
+      var r = el("input",{type:"radio",name:"loadMode",value:value,id:"loadMode-"+value});
+      r.addEventListener("change",function(){ if(r.checked) setMode(value); });
+      modeRadios[value] = r;
+      return modeLabels[value] = el("label",{class:"choice-tile"},[
+        el("span",{class:"ct-head"},[icon(iconName), el("strong",{text:title}), r]),
+        el("span",{class:"ct-desc",text:desc})
+      ]);
+    }
+    function segOption(value, text){
+      var r = el("input",{type:"radio",name:"loadViewType",value:value,id:"loadViewType-"+value});
+      r.addEventListener("change",function(){ if(r.checked) setViewType(value); });
+      typeRadios[value] = r;
+      return typeLabels[value] = el("label",null,[r, text]);
+    }
+    function syncChoice(labels, radios, value){
+      Object.keys(labels).forEach(function(k){
+        labels[k].classList.toggle("on", k === value);
+        radios[k].checked = k === value;
+      });
+    }
+    var tiles = el("div",{class:"choice-tiles",role:"radiogroup","aria-label":"Load option"},[
+      tile("search","search","Find a user","Search by name, email or domain name. The quickest check."),
+      tile("view","view","Use a User view","Load only the users a system or personal view returns."),
+      tile("all","people","Load all users","Every user with roles and teams. Slow in large environments.")
+    ]);
+    var input = el("input",{id:"loadSearch",type:"search",autocomplete:"off",
+      placeholder:"Part or all of a full name, email or domain name"});
+    var search = el("button",{type:"submit",text:"Search",class:"primary"});
+    var results = el("div",{id:"loadResults",class:"load-results",role:"radiogroup","aria-label":"Matching users"});
+    var searchStatus = el("p",{role:"status","aria-live":"polite",class:"load-status"});
+    var resultRows = [];
+    var searchPane = el("form",{class:"choice-pane"},[
+      el("div",{class:"field"},[el("label",{for:"loadSearch",text:"Full name, email or domain name"}),
+        el("div",{class:"input-group"},[input, search])]),
+      searchStatus, results
+    ]);
+    var view = el("select",{id:"loadView"});
+    var viewStatus = el("p",{role:"status","aria-live":"polite",class:"load-status"});
+    var refreshViews = el("button",{type:"button",text:"Refresh",title:"Reload the list of views"});
+    var viewPane = el("div",{class:"choice-pane hidden"},[
+      el("div",{class:"field"},[el("span",{class:"field-label",id:"loadViewTypeLabel",text:"View type"}),
+        el("div",{class:"seg",role:"radiogroup","aria-labelledby":"loadViewTypeLabel"},
+          [segOption("system","System views"), segOption("personal","My personal views")])]),
+      el("div",{class:"field"},[el("label",{for:"loadView",text:"User view"}),
+        el("div",{class:"input-group"},[view, refreshViews])]),
+      viewStatus
+    ]);
+    var allPane = el("div",{class:"choice-pane hidden"},[el("div",{class:"bar warn"},[
+      el("b",{text:"This reads every user in the environment."}),
+      "Each user's roles and team membership are loaded too, which can take a long time in large environments. "+
+      "You will see how many users there are before the load starts."
+    ])]);
+    var load = el("button",{type:"button",class:"primary",text:"Load user"});
+    var selectedId = null, searchRun = 0, viewRun = 0, focusLoadOnRestore = last.mode === "view";
+    var dialog;
+    function active(){ return $("modalBack") === dialog; }
+    function updateLoad(){
+      load.disabled = mode.value === "search" ? !selectedId : mode.value === "view" ? !view.value : false;
+      load.textContent = mode.value === "search" ? "Load user" : mode.value === "view" ? "Load view users" : "Load all users";
+    }
+    function invalidateSearch(){
+      searchRun++;
+      selectedId = null;
+      resultRows = [];
+      clear(results);
+      searchStatus.textContent = "";
+      searchStatus.classList.toggle("busy", false);
+      search.disabled = !input.value.trim();
+      updateLoad();
+    }
+    input.addEventListener("input", invalidateSearch);
+    searchPane.addEventListener("submit", async function(e){
+      e.preventDefault();
+      var term = input.value.trim();
+      if(!term || search.disabled) return;
+      invalidateSearch();
+      var run = searchRun;
+      search.disabled = true;
+      searchStatus.textContent = "Finding matching users...";
+      searchStatus.classList.toggle("busy", true);
+      try{
+        // No membership expansion, paging sweep or reference-data load until a user is chosen.
+        var response = await S.api.get(userSearchPath(term));
+        if(!active() || run !== searchRun || mode.value !== "search") return;
+        var matches = (response && response.value) || [];
+        searchStatus.classList.toggle("busy", false);
+        searchStatus.textContent = matches.length > 50 || (response && response["@odata.nextLink"])
+          ? "More users match. Showing the first 50; refine your search if needed, then select one user."
+          : matches.length ? matches.length+(matches.length === 1 ? " match." : " matches.")+" Select the user to check."
+          : "No users match. Try another name, email or domain name.";
+        matches.slice(0,50).forEach(function(u){
+          var name = u.fullname || u.domainname || u.internalemailaddress || u.systemuserid;
+          var radio = el("input",{type:"radio",name:"loadUser",value:lower(u.systemuserid)});
+          var row = el("label",{class:"load-result"},[
+            radio,
+            el("span",{class:"avatar","aria-hidden":"true",text:initials(name)}),
+            el("span",{class:"lr-text"},[
+              el("strong",{text:name}),
+              el("span",{class:"lr-sub",text:[u.internalemailaddress,u.domainname].filter(Boolean).join(" \u00b7 ")})
+            ]),
+            u.isdisabled === true ? el("span",{class:"badge danger",text:"Disabled"}) : null
+          ]);
+          radio.addEventListener("change",function(){
+            selectedId = radio.value;
+            resultRows.forEach(function(r){ r.classList.toggle("sel", r === row); });
+            updateLoad();
+          });
+          resultRows.push(row);
+          results.appendChild(row);
+        });
+      }catch(e){
+        if(active() && run === searchRun) searchStatus.textContent = "Could not search users: "+(e.message || String(e));
+      }finally{
+        if(active() && run === searchRun){
+          searchStatus.classList.toggle("busy", false);
+          search.disabled = !input.value.trim();
+        }
+      }
+    });
+    async function loadViews(){
+      var run = ++viewRun, personal = viewType.value === "personal", reselect = false;
+      clear(view);
+      view.disabled = true;
+      updateLoad();
+      viewStatus.textContent = "Loading available views...";
+      viewStatus.classList.toggle("busy", true);
+      try{
+        var idColumn = personal ? "userqueryid" : "savedqueryid";
+        var rows = await S.api.getAll((personal ? "userqueries" : "savedqueries")+
+          "?$select="+idColumn+",name&$filter=returnedtypecode eq 'systemuser' and querytype eq 0 and statecode eq 0"+
+          "&$orderby=name asc,"+idColumn+" asc", null, 1000);
+        if(!active() || run !== viewRun || mode.value !== "view") return;
+        view.appendChild(el("option",{value:"",text:"Select a view"}));
+        rows.forEach(function(v){ view.appendChild(el("option",{value:lower(v[idColumn]),text:v.name})); });
+        var reselect = !!last.viewId && last.viewType === viewType.value &&
+          rows.some(function(v){ return lower(v[idColumn]) === last.viewId; });
+        if(reselect) view.value = last.viewId;
+        view.disabled = !rows.length;
+        viewStatus.textContent = rows.length ? "Only users returned by this view will be loaded."
+          : "No "+(personal ? "personal" : "system")+" User views are available to your account.";
+      }catch(e){
+        if(active() && run === viewRun) viewStatus.textContent = "Could not load views: "+(e.message || String(e));
+      }
+      if(active() && run === viewRun){
+        viewStatus.classList.toggle("busy", false);
+        updateLoad();
+        // The Load button was disabled until the remembered view arrived; focus it so Enter loads.
+        if(reselect && focusLoadOnRestore){ focusLoadOnRestore = false; load.focus(); }
+      }
+    }
+    function setMode(value){
+      mode.value = value;
+      syncChoice(modeLabels, modeRadios, value);
+      applyMode();
+    }
+    function setViewType(value){
+      viewType.value = value;
+      syncChoice(typeLabels, typeRadios, value);
+      if(mode.value === "view") loadViews();
+    }
+    function applyMode(){
+      invalidateSearch();
+      viewRun++;
+      show(searchPane, mode.value === "search");
+      show(viewPane, mode.value === "view");
+      show(allPane, mode.value === "all");
+      if(mode.value === "view") loadViews();
+      updateLoad();
+    }
+    refreshViews.addEventListener("click",loadViews);
+    view.addEventListener("change",updateLoad);
+    load.addEventListener("click",function(){
+      if(load.disabled) return;
+      var scope = mode.value === "search" ? {mode:"search", ids:[selectedId]}
+        : mode.value === "view" ? {mode:"view", viewId:view.value, personal:viewType.value === "personal",
+            label:view.options[view.selectedIndex].textContent} : {mode:"all"};
+      saveLoadChoice({mode:mode.value, viewType:viewType.value, viewId:mode.value === "view" ? view.value : ""});
+      resolve(scope);
+      closeModal();
+    });
+    dialog = modal("Choose users to load",[
+      el("p",{class:"desc",text:"Check one user without scanning the environment, load the users in a saved view, or load everyone."}),
+      tiles, searchPane, viewPane, allPane
+    ],[el("button",{type:"button",text:"Cancel",onclick:closeModal}),load],function(){ resolve(null); });
+    dialog.firstChild.classList.toggle("modal-choose", true);
+    syncChoice(typeLabels, typeRadios, last.viewType === "personal" ? "personal" : "system");
+    viewType.value = last.viewType === "personal" ? "personal" : "system";
+    syncChoice(modeLabels, modeRadios, "search");
+    invalidateSearch();
+    if(last.mode === "view" || last.mode === "all"){
+      setMode(last.mode);
+      if(last.mode === "all") load.focus();
+    }else input.focus();
+  });
+}
+/* The dialog's last choice, per environment, so a routine "same view again" is one click. Only the
+   option, view type and view are kept - never a searched-for user. Storage can be unavailable (blocked
+   or sandboxed hosts); the dialog then simply starts on its default. */
+function loadChoiceKey(){ return "uae.loadChoice:" + lower((S.conn && S.conn.baseUrl) || ""); }
+function readLoadChoice(){
+  try{
+    var v = JSON.parse(localStorage.getItem(loadChoiceKey()) || "null");
+    if(v && ["search","view","all"].indexOf(v.mode) >= 0)
+      return {mode:v.mode, viewType:v.viewType === "personal" ? "personal" : "system", viewId:lower(v.viewId || "")};
+  }catch(e){}
+  return {mode:"search", viewType:"system", viewId:""};
+}
+function saveLoadChoice(choice){
+  try{ localStorage.setItem(loadChoiceKey(), JSON.stringify(choice)); }catch(e){}
+}
+var ICONS = {
+  search:'<path d="M8.5 3a5.5 5.5 0 1 0 3.4 9.8l3.9 3.9a.75.75 0 0 0 1-1l-3.9-3.9A5.5 5.5 0 0 0 8.5 3Z"/>',
+  view:'<path d="M3 5.5h14M5.5 10h9M8 14.5h4"/>',
+  people:'<circle cx="7.5" cy="7" r="2.75"/><path d="M2.5 16c.5-2.6 2.5-4.25 5-4.25s4.5 1.65 5 4.25"/><circle cx="14" cy="7.75" r="2.25"/><path d="M13.5 11.8c2 .1 3.5 1.5 4 3.7"/>'
+};
+function icon(name){
+  return el("span",{"aria-hidden":"true",html:'<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" '+
+    'stroke-linecap="round" stroke-linejoin="round">'+ICONS[name]+'</svg>'});
+}
+function initials(name){
+  var parts = String(name || "").replace(/[^\p{L}\p{N}\s]/gu," ").trim().split(/\s+/).filter(Boolean);
+  if(!parts.length) return "?";
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length-1][0] : "")).toUpperCase();
+}
+
+/* ---- Light / Dark / System, remembered across sessions (all environments share it) ---- */
+var THEME_KEY = "uae.theme";
+var _themeQuery = null;
+function readThemePref(){
+  try{ var v = localStorage.getItem(THEME_KEY); if(v === "light" || v === "dark" || v === "system") return v; }catch(e){}
+  return "system";
+}
+function systemTheme(){
+  if(_themeQuery) return _themeQuery.matches ? "dark" : "light";
+  return document.body.dataset.host === "pptb" ? "dark" : "light";
+}
+function applyTheme(pref){
+  document.body.dataset.themePref = pref;
+  document.body.dataset.theme = pref === "system" ? systemTheme() : pref;
+  ["light","dark","system"].forEach(function(v){
+    var r = $("theme-"+v);
+    if(!r) return;
+    r.checked = v === pref;
+    if(r.parentNode) r.parentNode.classList.toggle("on", v === pref);
+  });
+}
+function initTheme(){
+  try{ if(window.matchMedia) _themeQuery = window.matchMedia("(prefers-color-scheme: dark)"); }catch(e){}
+  if(_themeQuery && _themeQuery.addEventListener) _themeQuery.addEventListener("change", function(){
+    if(document.body.dataset.themePref === "system") applyTheme("system");
+  });
+  ["light","dark","system"].forEach(function(v){
+    var r = $("theme-"+v);
+    if(r) r.addEventListener("change", function(){
+      if(!r.checked) return;
+      try{ localStorage.setItem(THEME_KEY, v); }catch(e){}
+      applyTheme(v);
+    });
+  });
+  applyTheme(readThemePref());
+}
+
 function classify(u){
   if(u.applicationid) return "app";
   var am = u.accessmode;
@@ -1306,16 +1658,100 @@ function classify(u){
   return "people";           // Read-Write (0), Administrative (1) and Read (2) are real people
 }
 
-async function loadOrg(){
+/* ---- how many users a scope will load, before the expensive hydration starts ---- */
+var LARGE_LOAD = 5000;
+function viewUsersPath(scope){
+  return "systemusers?"+(scope.personal ? "userQuery" : "savedQuery")+"="+scope.viewId;
+}
+function userCountPath(){
+  return "systemusers?fetchXml="+encodeURIComponent(
+    "<fetch aggregate='true'><entity name='systemuser'><attribute name='systemuserid' alias='n' aggregate='count'/></entity></fetch>");
+}
+function fmtCount(n){ return Number(n).toLocaleString(); }
+// Sets scope.count (and scope.countAtLeast when only a lower bound is known). A view has to be run to be
+// counted, so its distinct user IDs are kept on the scope and loadOrg does not run it a second time.
+async function countScope(scope){
   var api = S.api;
+  scope.count = null; scope.countAtLeast = false;
+  if(scope.mode === "search"){ scope.count = scope.ids.length; return scope; }
+  if(scope.mode === "view"){
+    bootBegin("Counting users in the selected view", scope.label);
+    try{
+      var rows = await api.getAll(viewUsersPath(scope), function(n){
+        boot("Counting users in the selected view", scope.label+" — "+fmtCount(n)+" found");
+      }, 1000);
+      var ids = Array.from(new Set(rows.map(function(u){ return lower(u.systemuserid); })));
+      if(ids.some(function(id){ return !id; })) throw new Error("The selected view did not return user IDs.");
+      scope.ids = ids; scope.count = ids.length;
+    }finally{ bootDone(); }
+    return scope;
+  }
+  bootBegin("Counting users", "");
+  try{
+    // An aggregate count is exact up to the platform's 50,000-row aggregate limit.
+    try{
+      var agg = await api.get(userCountPath());
+      var n = agg && agg.value && agg.value[0] && agg.value[0].n;
+      if(typeof n === "number"){ scope.count = n; return scope; }
+    }catch(e){}
+    // Beyond that, $count still answers "at least 5,000", which is all the opt-out needs.
+    try{
+      var c = await api.get("systemusers?$select=systemuserid&$count=true&$top=1");
+      c = c && c["@odata.count"];
+      if(typeof c === "number"){ scope.count = c; scope.countAtLeast = c >= LARGE_LOAD; }
+    }catch(e){}
+  }finally{ bootDone(); }
+  return scope;
+}
+function isLargeLoad(scope){
+  return typeof scope.count === "number" && (scope.count > LARGE_LOAD || (scope.countAtLeast === true && scope.count >= LARGE_LOAD));
+}
+function confirmLargeLoad(scope){
+  return new Promise(function(resolve){
+    var n = fmtCount(scope.count) + (scope.countAtLeast ? " or more" : "");
+    var go = el("button",{type:"button",class:"primary",text:"Load "+n+" users"});
+    go.addEventListener("click",function(){ resolve(true); closeModal(); });
+    modal("Load "+n+" users?",[
+      el("p",{text:(scope.mode === "view" ? "The view “"+scope.label+"” returns " : "This environment has ")+n+" users."}),
+      el("p",{class:"desc",text:"Loading each one with their roles and team membership can take a long time and may fail in large "+
+        "environments. Choose different users to search for one user or use a narrower view instead."})
+    ],[el("button",{type:"button",text:"Choose different users",onclick:closeModal}),go],function(){ resolve(false); });
+  });
+}
+
+async function loadOrg(scope){
+  var api = S.api;
+  if(!scope || ["search","view","all"].indexOf(scope.mode) < 0)
+    throw new Error("Choose which users to load first.");
+  var ids = scope.ids;
+  if(scope.mode === "view" && !Array.isArray(ids)){
+    bootBegin("Reading the selected User view", scope.label);
+    try{
+      var viewUsers = await api.getAll(viewUsersPath(scope), null, 1000);
+      ids = Array.from(new Set(viewUsers.map(function(u){ return lower(u.systemuserid); })));
+      if(ids.some(function(id){ return !id; })) throw new Error("The selected view did not return user IDs.");
+    }finally{ bootDone(); }
+  }
+  if(scope.mode !== "all" && !Array.isArray(ids)) throw new Error("The user selection is missing.");
 
   bootBegin("Reading the organisation", "who am I");
+  var userWarnings = [];
+  // Business units, roles, teams and profiles do not depend on which users are chosen, so Choose users
+  // reuses them and only the users are read again.
+  if(!S.orgLoaded) await loadReferenceData(api);
+  await loadUsers(scope, ids, userWarnings);
+  S.loadWarnings = S.orgWarnings.concat(userWarnings);
+  bootDone();
+}
+
+async function loadReferenceData(api){
+  S.orgWarnings = [];
   S.me = await api.whoAmI();
   S.meId = lower(S.me && (S.me.UserId || S.me.userId));
   // Without this the "you are changing your own account" confirmation can never fire, so say so loudly
   // rather than quietly dropping a safety gate.
-  if(!S.meId) S.loadWarnings = (S.loadWarnings || []).concat(
-    ["WhoAmI did not return a user id, so the tool cannot tell which account is yours. The extra confirmation for changing your own access will not appear."]);
+  if(!S.meId) S.orgWarnings.push(
+    "WhoAmI did not return a user id, so the tool cannot tell which account is yours. The extra confirmation for changing your own access will not appear.");
 
   boot("Loading business units", "");
   // Every $orderby ends on a unique column: paging without one duplicates and drops rows.
@@ -1353,14 +1789,13 @@ async function loadOrg(){
   var roleBearing = S.teams.filter(function(t){ return t.teamtype !== 1; });
   boot("Loading team roles", roleBearing.length + " team(s)");
   S.teamRoles = {};
-  S.loadWarnings = [];
   var trRes = await mapLimit(roleBearing, 6, async function(t){
     var rs = await api.teamRoles(t.teamid);
     S.teamRoles[lower(t.teamid)] = rs.map(function(r){ return lower(r.roleid); });
   }, function(d,n){ boot("Loading team roles", d+" / "+n); });
   // mapLimit never throws; an unreported failure here would silently look like "this team has no roles"
   trRes.forEach(function(r, i){
-    if(r && r.__error) S.loadWarnings.push("Could not read the roles of team “"+roleBearing[i].name+"”: "+(r.__error.message||r.__error));
+    if(r && r.__error) S.orgWarnings.push("Could not read the roles of team “"+roleBearing[i].name+"”: "+(r.__error.message||r.__error));
   });
 
   // Column security profiles are organisation-owned - no per-business-unit copies to resolve.
@@ -1376,28 +1811,52 @@ async function loadOrg(){
   }
   S.profilesById = {};
   S.profiles.forEach(function(x){ S.profilesById[lower(x.fieldsecurityprofileid)] = x; });
+  S.orgLoaded = true;
+}
 
+async function loadUsers(scope, ids, warnings){
+  var api = S.api;
   boot("Loading users", "");
-  // One server-side pass over everything that is not soft-deleted in Entra; the People / Application /
-  // Non-interactive split is done client-side so the tool can always show you what it filtered out.
+  // Every hydration path (including the expand fallback) retains the selected scope.
   // applicationid leads the optional list because getAllTolerant drops from the END on a 400 — losing
   // it would silently reclassify every application user as a person.
   var REQ = ["systemuserid","fullname","domainname","internalemailaddress","isdisabled","accessmode","_businessunitid_value"];
   var OPT = ["applicationid","isintegrationuser","azurestate","islicensed","title","setupuser"];
   var EXPAND = "&$expand=systemuserroles_association($select=roleid,name),teammembership_association($select=teamid,name,teamtype)";
 
+  // Progress against the count taken before loading started (or the selected IDs). "All users" may have
+  // no count if neither count query was allowed; it then shows a running total only.
+  var total = scope.mode !== "all" ? ids.length : (typeof scope.count === "number" ? scope.count : null);
+  function userProgress(n){
+    if(total === null){ boot("Loading users", fmtCount(n)+" loaded"); return; }
+    var pct = total ? Math.min(100, Math.floor(n * 100 / total)) : 100;
+    boot("Loading users", fmtCount(n)+" / "+fmtCount(total)+(scope.countAtLeast ? "+" : "")+" ("+pct+"%)");
+  }
+  async function readUsers(expand){
+    var groups = scope.mode === "all" ? [null] : [];
+    if(scope.mode !== "all") for(var i=0;i<ids.length;i+=50) groups.push(ids.slice(i,i+50));
+    var rows = [];
+    userProgress(0);
+    for(var group of groups){
+      var filter = group ? "&$filter="+encodeURIComponent(group.map(function(id){
+        return "systemuserid eq "+id;
+      }).join(" or ")) : "";
+      var before = rows.length;
+      rows = rows.concat(await api.getAllTolerant(function(cols){
+        return "systemusers?$select="+cols.join(",")+(expand ? EXPAND : "")+filter+"&$orderby=fullname asc,systemuserid asc";
+      }, REQ, OPT, 1000, function(n){ userProgress(before + n); }));
+      userProgress(rows.length);
+    }
+    return rows;
+  }
   var users, expanded = true;
   try{
-    users = await api.getAllTolerant(function(cols){
-      return "systemusers?$select="+cols.join(",")+EXPAND+"&$orderby=fullname asc,systemuserid asc";
-    }, REQ, OPT, 1000);
+    users = await readUsers(true);
   }catch(e){
     // A single-level $expand of two N:N collections is legal, but it is two joins across the whole
     // table and very large environments can refuse it. Fall back to plain rows + per-user lookups.
     expanded = false;
-    users = await api.getAllTolerant(function(cols){
-      return "systemusers?$select="+cols.join(",")+"&$orderby=fullname asc,systemuserid asc";
-    }, REQ, OPT, 1000);
+    users = await readUsers(false);
   }
 
   S.users = users.map(function(u){
@@ -1410,7 +1869,8 @@ async function loadOrg(){
     return u;
   }).filter(function(u){ return u.azurestate===undefined || u.azurestate===null || u.azurestate===0; });
   S.usersById = {}; S.users.forEach(function(u){ S.usersById[u._id] = u; });
-
+  if(scope.mode === "search" && !S.users.length)
+    throw new Error("The selected user is no longer available. Choose users again.");
   if(!expanded){
     boot("Loading role and team membership", "one pass per user");
     var memRes = await mapLimit(S.users, 8, async function(u){
@@ -1420,11 +1880,9 @@ async function loadOrg(){
       u._teams = ts.map(function(t){ return lower(t.teamid); });
     }, function(d,n){ boot("Loading role and team membership", d+" / "+n); });
     var bad = memRes.filter(function(r){ return r && r.__error; }).length;
-    if(bad) S.loadWarnings.push(bad+" user(s) had their roles and teams fail to load, and are shown as having none.");
+    if(bad) warnings.push(bad+" user(s) had their roles and teams fail to load, and are shown as having none.");
   }
   S.expandedLoad = expanded;
-
-  bootDone();
 }
 
 /* Roles a user effectively has: assigned directly plus everything their (non-access) teams carry. */
@@ -1476,6 +1934,39 @@ function isSysAdmin(u){
     var role = S.rolesById[r.roleId];
     return role && role._tmpl === SYSADMIN_TEMPLATE;
   });
+}
+
+// Does the signed-in account hold System Administrator, directly or through a team? Runs before any
+// user scope is chosen, so it cannot lean on S.users: it asks Dataverse for that one role instead.
+// Returns true/false, or null when it could not tell (the admin warnings then stay on).
+async function checkCallerAdmin(api){
+  try{
+    var me = await api.whoAmI();
+    var meId = lower(me && (me.UserId || me.userId));
+    if(!meId) return null;
+    S.me = me; S.meId = meId;
+    var tmpl = "_roletemplateid_value eq " + SYSADMIN_TEMPLATE;
+    var direct = await api.get("roles?$select=roleid&$filter=" + encodeURIComponent(
+      tmpl + " and systemuserroles_association/any(u:u/systemuserid eq " + meId + ")") + "&$top=1");
+    if(direct && direct.value && direct.value.length) return true;
+    var teams = await api.getAll("teams?$select=teamid&$filter=" + encodeURIComponent(
+      "teamtype ne 1 and teammembership_association/any(u:u/systemuserid eq " + meId + ")"), null, 5000);
+    for(var i=0;i<teams.length;i+=50){
+      var group = teams.slice(i,i+50).map(function(t){ return "t/teamid eq " + lower(t.teamid); }).join(" or ");
+      var viaTeam = await api.get("roles?$select=roleid&$filter=" + encodeURIComponent(
+        tmpl + " and teamroles_association/any(t:" + group + ")") + "&$top=1");
+      if(viaTeam && viaTeam.value && viaTeam.value.length) return true;
+    }
+    return false;
+  }catch(e){
+    if(window.console) console.warn("Could not check whether you are a System Administrator:", e);
+    return null;
+  }
+}
+function paintAdminNotes(){
+  var warn = S.callerIsAdmin !== true;
+  show($("adminNote"), warn);
+  show($("needsAdmin"), warn);
 }
 
 /* ---- table / privilege metadata (lazy: this is the big payload) ---- */
@@ -2922,8 +3413,10 @@ function friendlyError(e){
       ? "The XrmToolBox access token has probably expired — switch the connection away and back to refresh it."
       : "Your session may have expired; reload the page.");
   if(e && e.status === 403)
-    return "Dataverse refused the request (403). This tool needs System Administrator: reading and changing " +
-           "roles, profiles, teams and business units all require privileges only that role reliably has.";
+    return S.callerIsAdmin === true
+      ? "Dataverse refused the request (403)." + (e.detail ? " — " + e.detail : "")
+      : "Dataverse refused the request (403). This tool needs System Administrator: reading and changing " +
+        "roles, profiles, teams and business units all require privileges only that role reliably has.";
   var code = e && e.code ? String(e.code).toLowerCase() : null;
   if(code){ for(var k in ERRORS){ if(k.toLowerCase() === code) return ERRORS[k] + (e.detail ? " — " + e.detail : ""); } }
   var d = (e && (e.detail || e.message)) || String(e);
@@ -3168,9 +3661,11 @@ function exportPerms(){
 
 /* ================================ modal ================================ */
 var _modalPrev = null;
-function modal(title, kids, actions){
+var _modalOnClose = null;
+function modal(title, kids, actions, onClose){
   closeModal();
   _modalPrev = document.activeElement;
+  _modalOnClose = onClose || null;
   var body = el("div",{class:"body"}, kids);
   var acts = el("div",{class:"acts"}, (actions||[el("button",{class:"primary",type:"button",text:"Close",onclick:closeModal})]));
   var box  = el("div",{class:"modal", role:"dialog", "aria-modal":"true", "aria-label":title},
@@ -3190,11 +3685,15 @@ function modal(title, kids, actions){
   });
   document.body.appendChild(back);
   var f0 = box.querySelector("button"); if(f0) f0.focus();
+  return back;
 }
 function closeModal(){
   var b = $("modalBack");
   if(b) b.remove();
   if(_modalPrev && _modalPrev.focus){ _modalPrev.focus(); _modalPrev = null; }
+  var onClose = _modalOnClose;
+  _modalOnClose = null;
+  if(onClose) onClose();
 }
 document.addEventListener("keydown", function(e){ if(e.key==="Escape") closeModal(); });
 
@@ -3232,7 +3731,7 @@ function applyCapabilityLimits(){
   if(S.rolesHaveAutoAssigned) return;
   var mode = $("cMode");
   var mirror = mode.querySelector('option[value="mirror"]');
-  if(mirror){ mirror.disabled = true; mirror.textContent += "  (unavailable in this environment)"; }
+  if(mirror && !mirror.disabled){ mirror.disabled = true; mirror.textContent += "  (unavailable in this environment)"; }
   mode.value = "add";
 }
 function buildFilters(){
@@ -3398,7 +3897,14 @@ function wire(){
     modal("Apply role changes?", body, [el("button",{type:"button", text:"Cancel", onclick:closeModal}), go]);
   });
 
-  $("btnReload").addEventListener("click", function(){ location.reload(); });
+  $("btnReload").addEventListener("click", function(){
+    // Preview and Apply hold references to the loaded users; swapping them mid-run would corrupt the plan.
+    if($("btnPreview").disabled){
+      banner("globalMsg","warn","Wait for the current preview or apply to finish before choosing other users.","");
+      return;
+    }
+    chooseAndLoad(true);
+  });
   $("btnConnect").addEventListener("click", function(){
     var url = $("inUrl").value.trim(), tok = $("inToken").value.trim();
     if(!url || !tok){ banner("globalMsg","warn","Enter both an organisation URL and a token.",""); return; }
@@ -3418,26 +3924,88 @@ function paintConn(){
   $("connOrg").textContent  = sameOrigin ? "" : host;
   $("connUser").textContent = S.conn.user ? "as "+S.conn.user : "";
 }
+/* Everything tied to the previously loaded users. Org-wide caches (role privileges, table metadata,
+   secured columns, profile permissions) stay: they do not depend on which users are loaded. */
+function resetUserState(){
+  _permRun++; _colRun++;     // any in-flight Table access / Column security read must not paint
+  S.selected = {};
+  S.plan = null;
+  S.colCache = {};
+  S.permRows = null; S.permUser = null; S.colRows = null; S.colUser = null; S.colTableFilter = null;
+  ["pUser","kUser","cSource"].forEach(function(id){ $(id).value = ""; });
+  clear($("permHead")); clear($("colHead"));
+  renderPerms(); renderCols();
+  show($("copyLogWrap"), false); show($("copyProg"), false);
+}
+// The same filter state a fresh start would give for this scope.
+function resetUserFilters(scope){
+  ["fSearch","fBu","fRole","fTeam"].forEach(function(id){ $(id).value = ""; });
+  $("fNoRoles").checked = false;
+  $("fType").value = scope.mode === "all" ? "people" : "all";
+  $("fDisabled").checked = scope.mode !== "all";
+}
 async function start(){
   paintConn();
   S.api = makeApi(S.conn);
+  bootBegin("Checking your access", "");
+  try{ S.callerIsAdmin = await checkCallerAdmin(S.api); }finally{ bootDone(); }
+  paintAdminNotes();
+  await chooseAndLoad(false);
+}
+/* The dialog, the count and the load. At startup that is everything; from Choose users the
+   organisation data is already in memory, so only the chosen users are read. Cancelling from Choose
+   users keeps the users already loaded. */
+async function chooseAndLoad(again){
+  if(S.loading || !S.api) return;
+  S.loading = true;
+  try{ await chooseAndLoadNow(again); }finally{ S.loading = false; }
+}
+async function chooseAndLoadNow(again){
+  var scope;
+  for(;;){
+    scope = await chooseUsers();
+    if(!scope){
+      if(!again || !S.users.length) banner("globalMsg","","No users loaded."," Use Choose users to start an access check.");
+      return;
+    }
+    try{
+      await countScope(scope);
+    }catch(e){
+      bootReset();
+      banner("globalMsg","error","Could not read the selected users.", " "+(e.message||String(e)));
+      return;
+    }
+    // Over the threshold, offer a way back before the slow part starts.
+    if(!isLargeLoad(scope) || await confirmLargeLoad(scope)) break;
+  }
+  if(again){
+    show($("app"), false);
+    clearBanner("globalMsg");
+    resetUserState();
+  }
   try{
-    await loadOrg();
+    await loadOrg(scope);
   }catch(e){
     bootReset();
     banner("globalMsg","error","Could not load the environment.",
-      (e.message||String(e)) + "  Reading users, roles and privileges needs read access to the System User, " +
-      "Security Role, Team and Privilege tables — a System Administrator or System Customizer normally has it.");
+      (e.message||String(e)) + (S.callerIsAdmin === true ? "" : "  Reading users, roles and privileges needs read access to the System User, " +
+      "Security Role, Team and Privilege tables — a System Administrator or System Customizer normally has it."));
     return;
   }
   bootIdle();          // the load is over; the spinner goes, whatever the scope count says
   buildFilters();
   applyCapabilityLimits();
   syncOpUi();
+  resetUserFilters(scope);
   renderUsers();
   renderSourceRoles();
   onSelectionChanged();
+  if(scope.mode === "search" && S.users.length) setSubject(S.users[0]._id);
+  $("loadScopeSummary").textContent = scope.mode === "search" ? "Loaded one selected user. Choose users to check someone else."
+    : scope.mode === "view" ? "Loaded "+S.users.length+" user(s) from view: "+scope.label+". Filters and copy targets use only these loaded users."
+    : "Loaded all users. Filters and copy targets use the loaded users.";
   show($("app"), true);
+  if(again) selectTab("tabUsers");
 
   // A partial load must never be mistaken for "these users have no roles".
   if(S.loadWarnings && S.loadWarnings.length){
@@ -3455,6 +4023,7 @@ async function init(){
   $("ver").textContent = APP_VERSION;
   S.conn = makeConn();
   document.body.dataset.host = S.conn.host;
+  initTheme();
 
   // In Power Platform ToolBox the org URL comes from the active connection, not the page.
   if(PPTB){
@@ -3471,6 +4040,7 @@ async function init(){
   if(!S.conn.ready){
     bootReset();          // the spinner is in the markup, so there is no scope to pop here
     paintConn();
+    paintAdminNotes();    // not connected yet, so the caller's roles are unknown
     if(S.conn.hint) banner("globalMsg","warn","No access token for this connection.", " "+S.conn.hint);
     if(S.conn.baseUrl) $("inUrl").value = S.conn.baseUrl;
     show($("manualCard"), true);

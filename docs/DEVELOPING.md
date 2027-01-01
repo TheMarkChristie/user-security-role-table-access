@@ -9,7 +9,10 @@ One HTML file is the whole application. It detects its host at runtime, sets `bo
 stylesheet carries all three palettes as design tokens — so there is no separately skinned build to drift
 out of sync.
 
-| Host | Detected by | Theme |
+The header's Light / Dark / System switch sets `body[data-theme]`, which the colour tokens are bound to.
+The table shows the default **System** falls back to when the host gives no colour-scheme preference.
+
+| Host | Detected by | System fallback |
 | --- | --- | --- |
 | Power Platform ToolBox | `window.dataverseAPI` | Dark |
 | XrmToolBox | `window.XTB_CONFIG` | Light |
@@ -28,6 +31,8 @@ out of sync.
 | `icon.svg` | The one source icon — `icon.png`, `icon32/80.png`, the ToolBox SVG and the inline header mark all derive from it |
 | `release.ps1` / `release.cmd` | Rebuilds and verifies every artefact; run before publishing |
 | `docs/ARCHITECTURE.md` | How the permission computation and the copy/assign path work |
+| `docs/images/` | Screenshots used by the README |
+| `tests/` | Node tests for user loading, the Choose users dialog and the theme switch |
 | `DEPLOY.md` | The deploy runbook — what to run, in what order, and what blocks what |
 | `PUBLISHING.md` | Reference detail behind those steps |
 | `_dist/` | Built release artefacts: the hand-install ZIP and the NuGet package |
@@ -44,6 +49,16 @@ It rebuilds every artefact from the one source file and fails loudly on the thin
 wrong at release time — the five version numbers disagreeing, a host payload going stale, the JavaScript
 not parsing, the ToolBox package missing `npm-shrinkwrap.json` (the Tool Registry rejects it without one),
 or the NuGet package missing something the Tool Library needs.
+
+## Test
+
+```powershell
+node --test tests
+```
+
+The tests load the app's script into a Node VM with a small DOM double and a mocked Dataverse API. They
+cover the startup load options, the user count and opt-out, the remembered load choice and the theme
+preference. They do not exercise the copy/assign write path.
 
 ## Run it locally
 

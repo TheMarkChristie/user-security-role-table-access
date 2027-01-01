@@ -15,8 +15,11 @@ decisions exist because the obvious alternative is quietly wrong.
 | D365 web resource | `Xrm` present, or a `*.dynamics.com` origin | same-origin `fetch` with cookies |
 | Standalone | none of the above | `fetch` with a hand-pasted URL + token |
 
-`body[data-host]` is set from the same detection, and the stylesheet carries all three palettes as design
-tokens. There is deliberately no separate skinned build to drift out of sync.
+`body[data-host]` is set from the same detection. Colour tokens are bound to `body[data-theme="light"|"dark"]`,
+which `applyTheme` sets from the header's Light / Dark / System switch. The preference is stored globally in
+`localStorage` under `uae.theme`. **System** follows `prefers-color-scheme` and tracks changes to it; without
+`matchMedia` it falls back to the host default (PPTB dark, others light). There is deliberately no separate
+skinned build to drift out of sync.
 
 **Several calls cannot be expressed as a plain OData query**, so the API object exposes them as named
 methods, each with its own per-host implementation. This matters most in ToolBox, where a sandboxed tool
@@ -41,7 +44,49 @@ Everything else is a plain entity-set query and goes through `get()`, which uses
 
 ## 2. Loading the environment
 
-`loadOrg()` runs once, in this order:
+`chooseUsers()` opens before `loadOrg(scope)`: no users or reference tables are scanned automatically.
+Search uses a server-side OData `contains` filter over `fullname`, `internalemailaddress` and `domainname`,
+with `$top=51`, no relationship expansion, and no paging sweep. Up to 50 results are shown for single-user
+selection; an extra result or next link prompts the operator to refine the search.
+
+The alternative view picker lists active system (`savedqueries`) or accessible personal (`userqueries`)
+views for `systemuser`. `loadOrg(scope)` executes the selected view with `savedQuery` / `userQuery`, follows
+its paging links, and collects distinct user IDs. The native view definition is not rewritten, preserving
+its filters, joins and caller-relative conditions. Selected IDs are hydrated in batches of 50 with the
+same columns and relationships as an all-user load. Both the expansion and its fallback retain that ID
+filter. An empty view makes no user-hydration requests. Only an explicit all-user choice is unfiltered.
+
+The dialog's last choice (`mode`, view type and view ID — never a search term or user) is stored in
+`localStorage` under `uae.loadChoice:<org url>` and preselected next time; a remembered view is selected
+only if the view list still contains it. Storage failures are ignored and the dialog falls back to search.
+
+Between the dialog and `loadOrg`, `start()` calls `countScope(scope)`. A view is counted by running it
+(IDs only, with a running "found" total); its distinct IDs are kept on `scope.ids` so `loadOrg` does not
+run the view again. All users are counted with a FetchXML aggregate (`aggregate='count'`, exact up to
+the 50,000-row aggregate limit), falling back to `$count=true`, whose `@odata.count` caps at 5,000 and is
+then treated as "at least" (`scope.countAtLeast`). If both fail the count is `null`: no prompt, and
+progress shows a running total only. Above `LARGE_LOAD` (5,000) `confirmLargeLoad()` offers **Choose
+different users**, which returns to the dialog. `readUsers` reports `loaded / total (pct%)` through the
+`onPage` callback that `getAllTolerant` now passes to `getAll`.
+
+Before the user-scope dialog opens, `start()` runs `checkCallerAdmin()`: `WhoAmI`, then a `roles` query for
+the System Administrator template (`_roletemplateid_value`) with a `systemuserroles_association/any(...)`
+filter on the caller, then the caller's role-bearing teams (`teammembership_association/any(...)`) and a
+`teamroles_association/any(...)` query over them in batches of 50. The result is `S.callerIsAdmin`
+(`true`, `false`, or `null` when the check fails). `paintAdminNotes()` hides the "needs System
+Administrator" byline and `#adminNote` only when it is `true`; the 403 text in `friendlyError()` and the
+load-failure banner likewise drop their administrator advice only for a confirmed administrator. The
+check runs once per launch.
+
+**Choose users** does not reload the page. `chooseAndLoad(true)` reopens the dialog in place; cancelling
+keeps the users already loaded. On a new choice `resetUserState()` drops the selection, plan and per-user
+Table access / Column security results, and `loadOrg` skips steps 1–4 below (`S.orgLoaded`), reading only
+the chosen users. Their partial-load warnings (`S.orgWarnings`) are kept and re-shown. Org-wide caches
+(role privileges, table metadata, secured columns, profile permissions) are kept too. Roles, teams or
+business units created elsewhere after startup therefore appear only after the tool is reopened.
+Choose users is refused while a preview or apply is running.
+
+After the scope has been resolved, `loadOrg(scope)` runs, in this order:
 
 1. `whoAmI()` — caller context.
 2. `businessunits` — the whole list, used to resolve names and to match roles into the right unit.
@@ -49,8 +94,12 @@ Everything else is a plain entity-set query and goes through `get()`, which uses
    and would otherwise pollute every count.
 4. `teams`, then `teams(<id>)/teamroles_association` per team, **skipping `teamtype = 1`** — access teams
    confer no security roles at all and including them invents privileges the user does not have.
-5. `systemusers` with a single-level `$expand` of `systemuserroles_association` and
-   `teammembership_association`.
+5. Scoped `systemusers` with a single-level `$expand` of `systemuserroles_association` and
+   `teammembership_association`. Business units, roles, teams and column security profiles still load
+   as organisation-wide reference data for access resolution and copy planning.
+
+Run the startup-dialog and scoped-load regression tests with `node --test tests\user-load.test.js`.
+They use Node's built-in test runner and a lightweight DOM/API double, with no package dependencies.
 
 ### `getAllTolerant`
 

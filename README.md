@@ -5,7 +5,8 @@
 By **Mark Christie** — [github.com/TheMarkChristie](https://github.com/TheMarkChristie)
 
 > **You need the System Administrator role to use this.** It reads the tables behind Dataverse security,
-> and in practice only an administrator can see all of them.
+> and in practice only an administrator can see all of them. At startup the tool checks whether you hold
+> System Administrator (directly or through a team) and hides this warning in the app when you do.
 
 ## Why
 
@@ -32,9 +33,29 @@ Every grid exports to CSV, so an access review can go in a spreadsheet and off t
 
 ### Users
 
+At startup, choose which users to load **before any access scan runs**. The default is **Find a user**:
+enter part or all of a full name, email address or domain name (username), search, and select one result.
+The search retrieves only basic user details, shows up to 50 matches, and loads role and team membership
+only after you choose a user. Refine the search if there are more matches.
+
+![The Choose users to load dialog, searching for "avery" and selecting one match](https://raw.githubusercontent.com/TheMarkChristie/user-security-role-table-access/main/docs/images/choose-users-search-light.png)
+
+Alternatively, choose an available **system or personal User view**, or explicitly **Load all users**.
+View filters run in Dataverse; only the users returned by that view are loaded. All subsequent grids,
+filters and copy targets are limited to the loaded users. **Choose users** opens the dialog again and
+reloads only the users; roles, teams and business units read at startup are reused, so it is quick.
+Reopen the tool to pick up roles or teams created since. Loading all users can take a long time in large environments.
+The dialog remembers your last load option, view type and view for each environment, so repeating it is
+a single click on **Load**. A searched-for user is not remembered.
+
+Before a view or all-user load starts, the tool counts the users it is about to load. Above 5,000 it asks
+you to confirm, with an option to go back and choose different users. The count is then used to show
+progress ("1,000 / 12,345 (8%)") while users load.
+
 Most Dataverse environments contain far more "users" than people — service accounts, integrations and
 platform plumbing typically outnumber the humans four to one. So everyone is sorted into **Person**,
-**Application**, **Non-interactive** or **System**, and the list starts with the people.
+**Application**, **Non-interactive** or **System**. An all-user load starts with the people; a selected
+user or view starts with all loaded user types, including disabled accounts.
 
 Filter by business unit, role, team or name. Show disabled users if you want them. Or ask for the users
 with **no role at all** — those people cannot sign in to an app, and the tool warns you when it finds any.
@@ -129,13 +150,17 @@ than pretending the grids constrain them. For the truth about one specific recor
 
 ## Where it runs
 
-The same tool runs in three places and themes itself to match each one:
+The same tool runs in three places. Use the **Light / Dark / System** switch in the header to choose a
+theme; your choice is remembered between sessions. **System** (the default) follows your operating system
+or host colour setting, and falls back to each host's usual look:
 
-| Host | Theme |
+| Host | System fallback |
 | --- | --- |
 | Power Platform ToolBox | Dark |
 | XrmToolBox | Light |
 | Dynamics 365 web resource | Light |
+
+![The same dialog in the dark theme, with the Light / Dark / System switch in the header](https://raw.githubusercontent.com/TheMarkChristie/user-security-role-table-access/main/docs/images/choose-users-search-dark.png)
 
 ## Installing
 
